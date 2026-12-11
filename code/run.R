@@ -1,5 +1,3 @@
-# Usage: Rscript run.R check | run | summarize [--option value]
-
 .study_entry_path <- local({
   source_paths <- vapply(sys.frames(), function(frame) {
     if (is.null(frame$ofile)) "" else as.character(frame$ofile)[1L]

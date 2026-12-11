@@ -73,7 +73,6 @@ generate_data <- function(s, spatial = NULL, stream = NULL) {
   # Reuse each area's U_Y for all doses so Y(A) equals the factual count.
   Y <- qpois(U_Y, N * rate)
 
-  # Expose true A only for validated areas in the observed data.
   observed <- data.frame(id = seq_len(n), C1, C2, C3, W, Y, N, R = Y / N, V,
                          A_valid = ifelse(V, A, NA_real_))
   mean_potential_rate <- potential_rates(observed, doses, s$curved,
@@ -111,8 +110,7 @@ calibrate_ols <- function(data, quadratic = FALSE) {
 }
 
 prepare_spatial <- function(centroids, n = 1000L) {
-  # Input coordinates are longitude and latitude in decimal degrees. Use
-  # great-circle distances in km, keeping the CSV row order for the area IDs.
+  # CSV row order determines area IDs.
   coords <- c("longitude", "latitude")
   if (nrow(centroids) != n || !all(coords %in% names(centroids)) ||
       !all(vapply(centroids[coords], is.numeric, logical(1))) ||
@@ -148,8 +146,7 @@ prepare_spatial <- function(centroids, n = 1000L) {
 }
 
 spatial_validation <- function(data, spatial) {
-  # These matrices depend on the validation indices, so compute them once
-  # per replicate and share them between spatial RC and MI.
+  # Share validation-dependent matrices between spatial RC and MI.
   Q_rows <- spatial$precision[!data$V, , drop = FALSE]
   list(Q_rows = Q_rows, spectrum = eigen(Q_rows[, !data$V], symmetric = TRUE))
 }
@@ -201,7 +198,6 @@ calibrate_spatial <- function(data, spatial, validation) {
   mean_a <- drop(D %*% fit$beta[p + seq_len(p)])
   mean_w <- drop(D %*% fit$beta[seq_len(p)]) + b * mean_a
 
-  # Predict E(A | W,D) for all areas. The validation values enter the fit.
   cov_w <- fit$var_w * spatial$K
   diag(cov_w) <- diag(cov_w) + b^2 * fit$var_a
   upper <- chol(cov_w)

@@ -68,7 +68,6 @@ if grep -q '_spatial$' "$SCENARIO_FILE" && [[ ! -r "$CENTROIDS_FILE" ]]; then
   exit 1
 fi
 
-# Fail before submitting jobs if packages, inputs or mathematical checks are not ready.
 Rscript --vanilla run.R check \
   --profile "$PROFILE" \
   --run-id "$RUN_ID" \

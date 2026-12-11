@@ -77,7 +77,6 @@ study_preflight <- function(root, config, strict = TRUE) {
   if (!is.null(config$scenario_ids)) {
     unknown <- setdiff(config$scenario_ids, scenarios$name)
     if (length(unknown)) stop("Unknown scenarios: ", paste(unknown, collapse = ", "))
-    # Keep registry order even when the command-line list has a different order.
     selected <- scenarios[scenarios$name %in% config$scenario_ids, , drop = FALSE]
   }
   if (!nrow(selected) || anyDuplicated(selected$name) || any(!grepl("^[A-Za-z0-9_-]+$", selected$name)))
@@ -119,7 +118,7 @@ study_manifest <- function(root, checked) {
   snapshot <- setNames(lapply(paths, readLines, warn = FALSE), relative)
   computational_config <- checked$config[c("run_id", "profile", "replicates", "seed")]
   computational_config$scenario_ids <- checked$scenarios$name
-  # Hash the run settings above. Keep config.R text for reference.
+  # Exclude config.R text so changes to the worker count still allow resume.
   numerical_hashes <- hashes[names(hashes) != "config.R"]
   signature_data <- list(format_version = 1L, config = computational_config,
                          settings = checked$settings, scenarios = checked$scenarios,

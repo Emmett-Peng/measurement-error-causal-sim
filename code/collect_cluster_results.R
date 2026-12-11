@@ -1,6 +1,3 @@
-# Validate scenario runs and combine their compact summary tables.
-# Large replicate-level exports remain in their scenario-specific run folders.
-
 required_env <- function(name) {
   value <- Sys.getenv(name, unset = "")
   if (!nzchar(value)) stop(name, " is required.")

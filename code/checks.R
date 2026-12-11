@@ -1,4 +1,3 @@
-# Run with Rscript run.R check.
 study_scientific_checks <- function() {
   passed <- character()
   check <- function(label, condition) {
@@ -54,7 +53,6 @@ study_scientific_checks <- function() {
   larger <- generate_data(scenarios[scenarios$name == "sens_linear_n2000", ], stream = stream)
   check("Separate component streams preserve latent prefixes as n changes",
         identical(x[same_columns], larger$generated_data[seq_len(nrow(x)), same_columns]))
-  # Unit tests use a constructed covariance, never substitute study geography.
   paired_spatial <- anchor
   paired_spatial$spatial <- TRUE
   K <- 0.2^abs(outer(seq_len(anchor$n), seq_len(anchor$n), "-"))
@@ -79,7 +77,6 @@ study_scientific_checks <- function() {
     stopifnot(max(abs(cost[picked] + abs(donor[picked] - template) - exact)) < 1e-12)
   }
   check("Fast GPS donor search agrees with exhaustive matching", TRUE)
-  # Check BART standardization and covariance against all n^2 predictions.
   n <- 70L
   test_data <- data.frame(C1 = rnorm(n), C2 = rnorm(n), R = rnorm(n, 0.03, 0.002), N = 10000)
   exposure <- sample(seq(4.7, 8.9, length.out = n))
@@ -105,7 +102,6 @@ study_scientific_checks <- function() {
   check("Compressed BART rates and joint covariance agree with direct calculation",
         max(abs(compressed$rates - direct_rates)) < 1e-12 &&
           max(abs(compressed$contrasts$variance - direct$variance)) < 1e-12)
-  # Per-draw pooling (Rubin) must equal a direct draw-by-draw calculation.
   draw_shift <- function(newdata, d) prediction(newdata) + 0.0002 * d * newdata[, "C1"]
   draw_predict <- function(newdata) vapply(1:3, function(d) draw_shift(newdata, d), numeric(nrow(newdata)))
   draw_train <- draw_predict(cbind(X = exposure, C1 = test_data$C1, C2 = test_data$C2))
@@ -128,7 +124,6 @@ study_scientific_checks <- function() {
   check("Pooled BART estimate and Rubin variance agree with direct draw-by-draw calculation",
         max(abs(pooled$contrasts$estimate - rowMeans(est_d))) < 1e-12 &&
           max(abs(pooled$contrasts$variance - pooled_direct)) < 1e-12)
-  # A fixed-tuning GPS refit reproduces the searched design it was fixed from.
   gps_check_settings <- simulation_settings("pilot")
   gps_check_x <- 7 + 0.8 * test_data$C1 + 0.4 * test_data$C2 + rnorm(n)
   gps_check_data <- data.frame(id = seq_len(n), C1 = test_data$C1, C2 = test_data$C2)

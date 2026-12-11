@@ -107,7 +107,6 @@ gps_basb <- function(x, covariates, reuse, K = 5L) {
 gps_candidate_rank <- function(supported, mean_abs_cor, balance_passed) {
   passed <- all(supported) && isTRUE(balance_passed)
   score <- if (is.finite(mean_abs_cor)) mean_abs_cor else Inf
-  # Preserve support priority; among accepted designs minimize mean |cor|.
   c(-sum(supported), -as.integer(passed), score)
 }
 
@@ -150,7 +149,6 @@ gps_design <- function(data, x, settings, diagnostics = TRUE, fixed = NULL) {
       !is.finite(local_threshold) || local_threshold <= 0)
     stop("Invalid GPS search grid or balance threshold.")
   limits <- if (domain == "observed") range(x) else range(doses) + c(-1, 1) * 3 * settings$bandwidth
-  # Reuse one boosting path for all candidate tree counts.
   fit <- gbm::gbm.fit(covariates, x, distribution = "gaussian",
     n.trees = max(trees_grid), interaction.depth = 2L, n.minobsinnode = 5L,
     shrinkage = .05, bag.fraction = 1, verbose = FALSE)
@@ -290,7 +288,6 @@ gps_analysis <- function(data, x, settings, bootstrap = NULL, quadratic = NULL) 
   if (!is.null(bootstrap) && !isTRUE(point$design_failed) && any(is.finite(result$estimate))) {
     draws <- matrix(NA_real_, ncol(bootstrap), nrow(result))
     balanced <- rep(FALSE, ncol(bootstrap))
-    # Reuse selected tuning when enabled. Refit GPS and, for RC-GPS, calibration.
     fixed <- if (isFALSE(settings$boot_fixed_tuning) || is.null(point$selected)) NULL else
       as.list(point$selected[c("trees", "caliper", "gps_weight")])
     for (b in seq_len(ncol(bootstrap))) {

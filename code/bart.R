@@ -71,7 +71,6 @@ bart_analysis <- function(data, x, settings, intervals) {
   model <- new_bart(data, x, settings, settings$bart_draws, thin = thin)
   # Low-level dbarts run() counts thinned batches, unlike bart()'s nskip.
   fit <- model$sampler$run(as.integer(settings$bart_burn / thin), settings$bart_draws)
-  # Rubin pooling includes the between-draw variation in the outcome surface.
   bart_curve_pooled(data, x, fit$train, model, settings, intervals)
 }
 
@@ -89,7 +88,6 @@ bart_curve_pooled <- function(data, x, train, model, settings, intervals) {
   bins <- findInterval(x, model$cuts, left.open = TRUE)
   group <- match(bins, unique(bins))
   representatives <- x[match(seq_len(max(group)), group)]
-  # Cache n x D predictions per occupied exposure bin.
   predictions <- lapply(representatives, function(a) {
     p <- model$sampler$predict(cbind(X = a, C1 = data$C1, C2 = data$C2))
     if (is.null(dim(p))) matrix(p, ncol = 1L) else p
@@ -142,7 +140,6 @@ draw_normal_regression <- function(design, response) {
 }
 
 trace_diagnostics <- function(trace) {
-  # Report ESS and MCSE for the single chain. R-hat is unavailable.
   columns <- setdiff(names(trace), "iteration")
   do.call(rbind, lapply(columns, function(name) {
     x <- trace[[name]]
@@ -194,7 +191,6 @@ mi_bart <- function(data, settings, intervals, quadratic = FALSE,
   model <- new_bart(data, x, settings)
   sampler <- model$sampler
 
-  # Whiten the proxy regression once for each fixed column in the spatial case.
   if (is.null(spatial)) {
     proxy_y <- data$W
     proxy_d <- D

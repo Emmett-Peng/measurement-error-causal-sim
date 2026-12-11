@@ -1,5 +1,3 @@
-# Write the ordered scenario list used by the Slurm array.
-
 file_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
 script <- if (length(file_arg)) sub("^--file=", "", file_arg[[1L]]) else
   "cluster_scenario_list.R"

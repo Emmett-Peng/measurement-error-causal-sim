@@ -1,6 +1,5 @@
 # Coverage is in percent and its MCSE is in percentage points.
 summarize_group <- function(data, planned) {
-  # Applicability is distinct from an attempted fit that failed.
   applicable <- if ("applicable" %in% names(data)) data$applicable %in% TRUE else rep(TRUE, nrow(data))
   n_applicable <- sum(applicable)
   coverage_eligible <- applicable & data$coverage_evaluated %in% TRUE
@@ -144,7 +143,6 @@ format_performance_report <- function(performance, checkpoint_count) {
   )
 }
 
-# Attach scenario metadata in result order.
 add_scenario_metadata <- function(table, scenario_catalog) {
   if (is.null(table) || !nrow(table) || is.null(scenario_catalog)) return(table)
   id_column <- if ("name" %in% names(scenario_catalog)) "name" else "scenario"
@@ -159,8 +157,7 @@ add_scenario_metadata <- function(table, scenario_catalog) {
   cbind(table, metadata)
 }
 
-# Pair squared errors by replicate. Positive differences favor method_a.
-# Summarize GPS primary and raw best-candidate estimates separately.
+# Positive paired MSE differences favor method_a.
 summarize_paired <- function(estimates, planned = NULL, scenario_catalog = NULL) {
   if (is.null(estimates) || !nrow(estimates)) return(data.frame())
   required <- c("scenario", "replicate", "method", "contrast", "estimate", "truth")

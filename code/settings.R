@@ -20,13 +20,11 @@ simulation_settings <- function(profile = "production") {
     gps_grid_domain = "evaluation", bandwidth = 0.30,
     # Pilot RMSE gains leveled off at 0.5-0.6. Curvature coverage worsened at 0.8.
     bart_bandwidth = 0.50,
-    # GPS variance uses all finite bootstrap estimates and requires at least two.
     boot_draws = 100L, boot_min_fraction = 0,
     # At n = 1000, a multiplier of 2 caused ~39% calibration failures in pilot draws.
     boot_m_multiplier = 4, boot_fixed_tuning = TRUE, boot_require_balance = FALSE,
     bart_trees = 50L, bart_cuts = 24L, bart_cut_rule = "quantile",
     bart_burn = 300L, bart_draws = 200L, bart_thin = 1L,
-    # MI settings count sweeps of the one-area joint sampler.
     mi_burn = 1000L, mi_draws = 1000L, mi_thin = 10L
   )
   if (profile == "pilot") {
@@ -42,7 +40,6 @@ simulation_settings <- function(profile = "production") {
     settings$mi_draws <- 4L
     settings$mi_thin <- 3L
   } else if (profile == "source_numerics") {
-    # Use the reference numerical settings with this study's one-area sampler.
     settings$bart_trees <- 200L
     settings$bart_cuts <- 100L
     settings$bart_cut_rule <- "uniform"
@@ -69,7 +66,6 @@ scenario <- function(name, n = 1000L, curved = FALSE, spatial = FALSE,
     exposure_resid_sd <- sqrt(1.8 - 0.8 * exposure_conf_scale^2)
   if (is.null(error_sd)) error_sd <- exposure_resid_sd *
     sqrt(if (berkson) 1 - reliability else (1 - reliability) / reliability)
-  # When an explicit error SD is supplied, record the implied reliability.
   reliability <- if (berkson) 1 - (error_sd / exposure_resid_sd)^2 else
     exposure_resid_sd^2 / (exposure_resid_sd^2 + error_sd^2)
   numeric_parameters <- c(n, error_sd, q, kappa, gamma, exposure_conf_scale,
@@ -175,7 +171,6 @@ validate_scenarios <- function(registry = scenarios) {
       any(round(registry$n * registry$validation_fraction) < 1) ||
       any(registry$reliability <= 0 | registry$reliability > 1) ||
       any(registry$berkson & registry$spatial)) stop("Invalid values in the scenario registry.")
-  # Protect the common latent exposure distribution across mechanism changes.
   if (any(abs(0.8 * registry$exposure_conf_scale^2 + registry$exposure_resid_sd^2 - 1.8) > 1e-12))
     stop("All registered scenarios must preserve marginal Var(A)=1.8.")
   parameter_columns <- setdiff(required, c("name", "design_block", "comparator"))

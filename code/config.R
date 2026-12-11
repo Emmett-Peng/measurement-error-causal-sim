@@ -1,4 +1,4 @@
-# Relative paths are resolved from this directory. Workers are R processes.
+# Resolve relative paths from this directory.
 study_config <- list(
   run_id = "unified-r500",
   profile = "production",

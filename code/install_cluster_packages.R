@@ -1,5 +1,3 @@
-# Install the study packages into an R-version-specific project library.
-
 args <- commandArgs(trailingOnly = TRUE)
 file_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
 script <- if (length(file_arg)) sub("^--file=", "", file_arg[[1L]]) else
