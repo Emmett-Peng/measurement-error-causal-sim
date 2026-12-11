@@ -1,4 +1,3 @@
-# Intervention doses in low, middle and high order.
 doses <- c(5.9, 6.8, 7.7)
 contrast_weights <- rbind(theta = c(-1, 0, 1), delta = c(-0.5, 1, -0.5))
 
@@ -19,15 +18,11 @@ simulation_settings <- function(profile = "production") {
     gps_min_ess = 5, gps_balance_threshold = 0.10,
     gps_local_balance_threshold = 0.20, gps_require_balance = TRUE,
     gps_grid_domain = "evaluation", bandwidth = 0.30,
-    # Use a fixed bandwidth for all BART fits. In five pilot settings, RMSE
-    # gains leveled off around 0.5-0.6, and curvature bias and coverage
-    # worsened at 0.8. The GPS bandwidth is 0.30.
+    # Pilot RMSE gains leveled off at 0.5-0.6. Curvature coverage worsened at 0.8.
     bart_bandwidth = 0.50,
     # GPS variance uses all finite bootstrap estimates and requires at least two.
     boot_draws = 100L, boot_min_fraction = 0,
-    # The resample size is floor(4 * sqrt(n)), capped at n. With n = 1000,
-    # a multiplier of 2 sampled about six validated areas per draw and
-    # calibration failed in roughly 39% of pilot draws.
+    # At n = 1000, a multiplier of 2 caused ~39% calibration failures in pilot draws.
     boot_m_multiplier = 4, boot_fixed_tuning = TRUE, boot_require_balance = FALSE,
     bart_trees = 50L, bart_cuts = 24L, bart_cut_rule = "quantile",
     bart_burn = 300L, bart_draws = 200L, bart_thin = 1L,
@@ -35,7 +30,6 @@ simulation_settings <- function(profile = "production") {
     mi_burn = 1000L, mi_draws = 1000L, mi_thin = 10L
   )
   if (profile == "pilot") {
-    # Small settings for execution checks.
     settings$gps_trees <- 30L
     settings$gps_tree_candidates <- 30L
     settings$gps_calipers <- c(0.15, 0.25, 0.40)

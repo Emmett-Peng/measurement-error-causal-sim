@@ -34,7 +34,6 @@ log_contrasts <- function(rates, covariance = NULL) {
 }
 
 add_intervals <- function(result, critical = qnorm(0.975)) {
-  # Leave the interval missing when the variance calculation fails.
   result$variance[!is.finite(result$variance) | result$variance < 0] <- NA_real_
   result$se <- sqrt(result$variance)
   result$lower <- result$estimate - critical * result$se

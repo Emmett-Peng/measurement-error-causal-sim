@@ -1,5 +1,4 @@
-# Invoked through the single entry point: Rscript run.R check.
-# These check mathematical and software properties, not Monte Carlo coverage.
+# Run with Rscript run.R check.
 study_scientific_checks <- function() {
   passed <- character()
   check <- function(label, condition) {
@@ -80,8 +79,7 @@ study_scientific_checks <- function() {
     stopifnot(max(abs(cost[picked] + abs(donor[picked] - template) - exact)) < 1e-12)
   }
   check("Fast GPS donor search agrees with exhaustive matching", TRUE)
-  # Independently reconstruct the BART standardization and stacked influence
-  # covariance using all n^2 predictions rather than the compressed algorithm.
+  # Check BART standardization and covariance against all n^2 predictions.
   n <- 70L
   test_data <- data.frame(C1 = rnorm(n), C2 = rnorm(n), R = rnorm(n, 0.03, 0.002), N = 10000)
   exposure <- sample(seq(4.7, 8.9, length.out = n))

@@ -1,6 +1,4 @@
-# One entry point for the complete study, checks, resume, and reporting.
-# RStudio: source("run.R"); run_study(action = "check"); run_study()
-# Command line: Rscript run.R check | run | summarize [--option value]
+# Usage: Rscript run.R check | run | summarize [--option value]
 
 .study_entry_path <- local({
   source_paths <- vapply(sys.frames(), function(frame) {

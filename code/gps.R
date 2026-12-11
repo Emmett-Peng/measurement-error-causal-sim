@@ -1,6 +1,4 @@
-# Exact L1 matching in one sorted GPS coordinate. On either side of a
-# template GPS, distance is linear in GPS. A running minimum of the donor
-# cost on each side avoids an n-by-n distance matrix at each dose.
+# Exact L1 matching via running minima on either side of the template GPS.
 nearest_donor <- function(donor_gps, exposure_cost, template_gps) {
   running_best <- function(cost) {
     cummax(ifelse(cost == cummin(cost), seq_along(cost), 1L))
@@ -57,9 +55,7 @@ gps_matches <- function(x, gps, target, donor_order, a, caliper, gps_weight,
 }
 
 gps_bin_centers <- function(x, caliper) {
-  # Wu et al. Algorithm 1, step 2: disjoint bins of width 2 * delta
-  # over the observed exposure range. Evaluation doses are probes only;
-  # inserting them into this grid changes donor multiplicities.
+  # Use disjoint bins of width 2 * caliper (Wu et al., Algorithm 1, step 2).
   count <- max(1L, floor(diff(range(x)) / (2 * caliper) + 0.5))
   min(x) + caliper + 2 * caliper * seq.int(0L, count - 1L)
 }
@@ -74,10 +70,8 @@ gps_global_balance <- function(x, covariates, reuse) {
 }
 
 gps_basb <- function(x, covariates, reuse, K = 5L) {
-  # Wu et al., Section 3.2 and Supplement S.3.4: compare each exposure
-  # quintile with the remaining matched data. Define blocks from the input
-  # exposure distribution, fixed across candidate designs. Matching counts
-  # enter the covariate standardization and the within/outside-block means.
+  # Define quintiles before matching. Weight covariate scaling and contrasts
+  # by donor reuse (Wu et al., Section 3.2 and Supplement S.3.4).
   covariates <- as.matrix(covariates)
   basb <- matrix(Inf, K, ncol(covariates),
     dimnames = list(paste0("quintile", seq_len(K)), colnames(covariates)))
@@ -124,8 +118,6 @@ gps_rank_better <- function(candidate, incumbent) {
 }
 
 gps_design <- function(data, x, settings, diagnostics = TRUE, fixed = NULL) {
-  # GPS fitting and match selection use exposure and covariates only.
-  # Bootstrap fits can reuse the full-sample trees, caliper and GPS weight.
   if (!is.null(fixed)) {
     settings$gps_tree_candidates <- as.integer(fixed$trees)
     settings$gps_calipers <- fixed$caliper
@@ -158,8 +150,7 @@ gps_design <- function(data, x, settings, diagnostics = TRUE, fixed = NULL) {
       !is.finite(local_threshold) || local_threshold <= 0)
     stop("Invalid GPS search grid or balance threshold.")
   limits <- if (domain == "observed") range(x) else range(doses) + c(-1, 1) * 3 * settings$bandwidth
-  # One boosted path supplies all candidate normal mean models. Model size,
-  # caliper and GPS weight are chosen exclusively by exposure/covariate balance.
+  # Reuse one boosting path for all candidate tree counts.
   fit <- gbm::gbm.fit(covariates, x, distribution = "gaussian",
     n.trees = max(trees_grid), interaction.depth = 2L, n.minobsinnode = 5L,
     shrinkage = .05, bag.fraction = 1, verbose = FALSE)
@@ -200,9 +191,7 @@ gps_design <- function(data, x, settings, diagnostics = TRUE, fixed = NULL) {
         total <- sum(mass)
         ess[j] <- if (total > 0) total^2 / sum(rowsum(mass, data$id)^2) else 0
         if (total > 0) kernel[j, ] <- colSums(standardized * mass) / total
-        # Retain target-mean SMDs as diagnostics and their finiteness as the
-        # existing smoother-support check. BASB supplies the local balance
-        # acceptance test; these SMD values are not compared with its cutoff.
+        # Finite SMDs indicate smoother support. BASB tests local balance.
         local[j, ] <- vapply(seq_len(ncol(covariates)), function(k)
           local_linear(x, standardized[, k], doses[j], settings$bandwidth, reuse)$rate, numeric(1))
       }
@@ -301,8 +290,7 @@ gps_analysis <- function(data, x, settings, bootstrap = NULL, quadratic = NULL) 
   if (!is.null(bootstrap) && !isTRUE(point$design_failed) && any(is.finite(result$estimate))) {
     draws <- matrix(NA_real_, ncol(bootstrap), nrow(result))
     balanced <- rep(FALSE, ncol(bootstrap))
-    # Reuse full-sample tuning when enabled. Each draw still refits the GPS
-    # and repeats matching and smoothing. RC-GPS also refits calibration.
+    # Reuse selected tuning when enabled. Refit GPS and, for RC-GPS, calibration.
     fixed <- if (isFALSE(settings$boot_fixed_tuning) || is.null(point$selected)) NULL else
       as.list(point$selected[c("trees", "caliper", "gps_weight")])
     for (b in seq_len(ncol(bootstrap))) {
@@ -313,7 +301,7 @@ gps_analysis <- function(data, x, settings, bootstrap = NULL, quadratic = NULL) 
         resampled <- gps_curve(resample, xb, settings, diagnostics = FALSE, fixed = fixed)
         if (isTRUE(resampled$design_failed)) bootstrap_design_failures <- bootstrap_design_failures + 1L
         balanced[b] <- !isTRUE(resampled$design_failed)
-        # Use the finite contrasts from the raw match, even if it fails balance.
+        # Keep finite draws even if the match fails balance.
         log_contrasts(resampled$diagnostic_rates)$estimate
       }, error = function(e) {
         bootstrap_errors <<- bootstrap_errors + 1L
@@ -329,7 +317,6 @@ gps_analysis <- function(data, x, settings, bootstrap = NULL, quadratic = NULL) 
       # Wu et al. Section 3.4 uses the empirical variance (denominator B).
       variance <- m_over_n * mean((boot - mean(boot))^2)
       diagnostic_contrasts$variance[j] <- variance
-      # By default, balanced_draws is a diagnostic only.
       if ((!isTRUE(settings$boot_require_balance) || balanced_draws[j] >= minimum) &&
           is.finite(result$estimate[j])) result$variance[j] <- variance
     }

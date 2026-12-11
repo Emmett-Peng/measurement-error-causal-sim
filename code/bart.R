@@ -1,6 +1,5 @@
 new_bart <- function(data, x, settings, draws = 1L, thin = 1L) {
-  # Fix the split grid at initialization. For MI this uses the initial
-  # calibration draw and stays fixed when the latent exposures move.
+  # MI uses the exposure cutpoints from the initial calibration draw.
   if (length(thin) != 1L || !is.finite(thin) || thin < 1L || thin != as.integer(thin))
     stop("BART thinning must be a positive integer.")
   cut_rule <- settings$bart_cut_rule
@@ -22,8 +21,7 @@ new_bart <- function(data, x, settings, draws = 1L, thin = 1L) {
     cuts <- unique(as.numeric(quantile(x, probs, names = FALSE)))
     sampler$setCutPoints(cuts, column = 1L)
   } else {
-    # With updateState=FALSE the cached state starts NULL. Explicitly store
-    # it before reading the actual default grid used by dbarts.
+    # With updateState = FALSE, store state before reading the dbarts grid.
     sampler$storeState()
     cuts <- attr(sampler$state, "cutPoints")[[1L]]
     if (!length(cuts) || any(!is.finite(cuts)))
@@ -37,9 +35,7 @@ new_bart <- function(data, x, settings, draws = 1L, thin = 1L) {
 }
 
 bart_curve <- function(data, x, fitted, model, settings, intervals) {
-  # Each tree is constant in exposure between its split points. One actual
-  # exposure per occupied interval gives the exact empirical standardization
-  # over all confounder rows, using n * (cuts + 1) predictions at most.
+  # Predictions are constant in exposure between splits. Use one dose per bin.
   bins <- findInterval(x, model$cuts, left.open = TRUE)
   group <- match(bins, unique(bins))
   representatives <- x[match(seq_len(max(group)), group)]
@@ -56,9 +52,7 @@ bart_curve <- function(data, x, fitted, model, settings, intervals) {
     smooth <- local_linear(x, pseudo, doses[j], bart_bandwidth(settings, length(x)), model$weights)
     rates[j] <- smooth$rate
     if (intervals && is.finite(smooth$rate)) {
-      # Josey et al. Supplement S2, Eq. (6). The first term uses the
-      # local-linear residual. The second integrates the centered outcome
-      # predictions over the empirical exposure distribution.
+      # Residual and standardization terms (Josey et al., Supplement S2, Eq. 6).
       group_weight <- rowsum(smooth$leverage, group)
       contribution[, j] <- smooth$leverage * smooth$residuals +
         drop(centered %*% group_weight) / length(x)
@@ -81,7 +75,6 @@ bart_analysis <- function(data, x, settings, intervals) {
   bart_curve_pooled(data, x, fit$train, model, settings, intervals)
 }
 
-# Bandwidth for the BART local-linear smoother (same for Naive, Oracle and MI-BART).
 bart_bandwidth <- function(settings, n) {
   h <- settings$bart_bandwidth
   if (is.null(h)) h <- settings$bandwidth
@@ -96,8 +89,7 @@ bart_curve_pooled <- function(data, x, train, model, settings, intervals) {
   bins <- findInterval(x, model$cuts, left.open = TRUE)
   group <- match(bins, unique(bins))
   representatives <- x[match(seq_len(max(group)), group)]
-  # n x D predictions at each representative exposure; trees are constant
-  # between split points, so this reproduces the full standardization.
+  # Cache n x D predictions per occupied exposure bin.
   predictions <- lapply(representatives, function(a) {
     p <- model$sampler$predict(cbind(X = a, C1 = data$C1, C2 = data$C2))
     if (is.null(dim(p))) matrix(p, ncol = 1L) else p
@@ -177,11 +169,9 @@ trace_diagnostics <- function(trace) {
 }
 
 propose_spatial <- function(x, missing, mean_a, proxy_residual, b, var_a, var_w, spatial) {
-  # Given W and validated A, the Gaussian precision for missing A is
-  # P = I / var_a + b^2 * Q_mm / var_w, where Q = solve(K).
-  # Introduce u | A ~ N((dI-P) A, dI-P) with d > max(eigen(P)).
-  # Given u, the missing values have independent Gaussian proposals
-  # with precision d. The outcome MH step then factors by area.
+  # Missing-A precision: P = I / var_a + b^2 * Q_mm / var_w, Q = solve(K).
+  # Draw u | A ~ N((dI - P) A, dI - P), with d > max(eigen(P)).
+  # Given u, proposals are independent with precision d, so MH factors by area.
   spectrum <- spatial$spectrum
   q_max <- max(spectrum$values) * (1 + 1e-6)
   d <- 1 / var_a + b^2 * q_max / var_w
@@ -229,8 +219,7 @@ mi_bart <- function(data, settings, intervals, quadratic = FALSE,
     fitted <- drop(outcome$train)
     candidate <- x
 
-    # Propose from the exposure/proxy part of the conditional. Only the
-    # outcome likelihood remains in the Metropolis acceptance ratio.
+    # The exposure/proxy proposal leaves only the outcome likelihood in the MH ratio.
     if (is.null(spatial)) {
       precision <- 1 / var_a + b^2 / var_w
       mean <- (mean_a / var_a + b / var_w * (data$W - mean_w_given_a0)) / precision
@@ -246,8 +235,7 @@ mi_bart <- function(data, settings, intervals, quadratic = FALSE,
       ((y - proposal_fit)^2 - (y - fitted[missing])^2)
     accept <- log(runif(length(missing))) < log_ratio
     accepted <- missing[accept]
-    # Partial updates reject individual moves that would empty a BART leaf.
-    # No tree is changed by the exposure update, and validated A stays fixed.
+    # Hold trees and validated A fixed. Reject moves that would empty a leaf.
     next_x <- x
     next_x[accepted] <- candidate[accepted]
     installed <- sampler$setPredictor(next_x, column = 1L, forceUpdate = "partial")

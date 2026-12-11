@@ -1,5 +1,3 @@
-# Run configuration, replicate scheduling, checkpoints and summaries.
-
 study_absolute_path <- function(path, root, must_work = FALSE) {
   if (length(path) != 1L || is.na(path) || !nzchar(path)) stop("Expected one nonempty path.")
   absolute <- grepl("^([A-Za-z]:[/\\\\]|[/\\\\]{1,2})", path)
@@ -121,8 +119,7 @@ study_manifest <- function(root, checked) {
   snapshot <- setNames(lapply(paths, readLines, warn = FALSE), relative)
   computational_config <- checked$config[c("run_id", "profile", "replicates", "seed")]
   computational_config$scenario_ids <- checked$scenarios$name
-  # config.R's actual values are frozen above. Its text is retained for provenance;
-  # changing only workers/output paths does not invalidate numerical checkpoints.
+  # Hash the run settings above. Keep config.R text for reference.
   numerical_hashes <- hashes[names(hashes) != "config.R"]
   signature_data <- list(format_version = 1L, config = computational_config,
                          settings = checked$settings, scenarios = checked$scenarios,
@@ -378,8 +375,7 @@ study_dispatch <- function(root, config, action) {
         c(R = as.character(getRversion()), required_packages())
       }
       fit_worker <- function(job) study_execute_job(job, .study_worker_context)
-      # Global environments are references in R serialization. These callbacks
-      # must not capture this dispatch frame and resend all jobs/spatial matrices.
+      # Avoid serializing all jobs and spatial matrices with each callback.
       environment(initialize_worker) <- globalenv()
       environment(fit_worker) <- globalenv()
       versions <- parallel::clusterCall(cluster, initialize_worker,

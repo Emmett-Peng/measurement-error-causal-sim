@@ -1,7 +1,5 @@
 true_rates <- function(curved, evaluation = doses, outcome_quad = 0, effect_scale = 1) {
-  # E exp(.2*C1+q*C1^2)=exp(.02/(1-2*q))/sqrt(1-2*q) and
-  # E exp(.2*C2)=exp(.02), for independent standard normals.
-  # This is E{Y_i(a) / N_i}, not an average of noisy simulated counts.
+  # Integrate E[Y(a) / N] over independent standard normal covariates.
   if (length(outcome_quad) != 1L || !is.finite(outcome_quad) || outcome_quad >= 0.5)
     stop("outcome_quad must be finite and below 0.5 for a finite population mean.")
   0.01 * exp(exposure_effect(evaluation, curved, effect_scale) +
@@ -37,10 +35,7 @@ generate_data <- function(s, spatial = NULL, stream = NULL) {
     else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
       rm(".Random.seed", envir = .GlobalEnv)
   }, add = TRUE)
-  # Fixed component substreams prevent a change in n, validation fraction or
-  # error mechanism from shifting subsequent random draws. The same replicate
-  # stream is used across scenarios. Substreams 0..6 are reserved for the DGP;
-  # the estimator driver uses 100+ for bootstrap and fitting randomness.
+  # Separate component substreams pair latent draws across scenarios.
   draw <- function(index, f) {
     assign(".Random.seed", rng_substream(stream, index), envir = .GlobalEnv)
     f()
@@ -58,11 +53,8 @@ generate_data <- function(s, spatial = NULL, stream = NULL) {
   shift <- s$kappa * (0.1 * C1 + 0.3 * C2) + s$proxy_c3 * C3 + s$q * C1^2
 
   if (s$berkson) {
-    # Berkson reliability is Var(W-shift|C)/Var(A|C), which also equals
-    # Corr(A,W|C)^2. Keep Var(A)=1.8 while splitting its residual variance.
-    # The forward Gaussian form is W|A,C with slope lambda and residual
-    # variance lambda*(1-lambda)*sigma_A^2. This is not the classical
-    # absolute error variance at the same lambda.
+    # Berkson reliability lambda = Var(W - shift | C) / Var(A | C).
+    # In W | A,C, the slope is lambda and variance is lambda*(1-lambda)*sigma_A^2.
     W <- mean_a + shift + sqrt(s$reliability) * s$exposure_resid_sd * z_w
     A <- W - shift + s$error_sd * z_a
   } else {
@@ -78,13 +70,10 @@ generate_data <- function(s, spatial = NULL, stream = NULL) {
   N <- rep(10000, n)
   rate <- 0.01 * exp(exposure_effect(A, s$curved, s$effect_scale) +
                      0.2 * (C1 + C2) + s$outcome_quad * C1^2)
-  # An explicit structural outcome model: one U_Y per area defines both
-  # the factual count and all potential counts. Each marginal is Poisson,
-  # and evaluating the potential-outcome function at A reproduces Y.
-  # No other area's exposure enters this model (no interference).
+  # Reuse each area's U_Y for all doses so Y(A) equals the factual count.
   Y <- qpois(U_Y, N * rate)
 
-  # Keep the full truth separate. Only the oracle fits receive this vector.
+  # Expose true A only for validated areas in the observed data.
   observed <- data.frame(id = seq_len(n), C1, C2, C3, W, Y, N, R = Y / N, V,
                          A_valid = ifelse(V, A, NA_real_))
   mean_potential_rate <- potential_rates(observed, doses, s$curved,
@@ -102,7 +91,6 @@ generate_data <- function(s, spatial = NULL, stream = NULL) {
                                                          effect_scale = s$effect_scale),
                             finite_sample_rate = colMeans(mean_potential_rate),
                             realized_potential_rate = colMeans(potential_count / N))
-  # Truth is deliberately separate from the estimator-facing observed data.
   list(observed = observed, A = A, potential_outcomes = potential, truth_rates = truth_rates,
        generated_data = cbind(observed, A_true = A, factual_mean_rate = rate, U_Y = U_Y))
 }
