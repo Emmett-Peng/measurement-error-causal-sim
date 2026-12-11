@@ -1,0 +1,26 @@
+# R session files
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+
+# Simulation output (raw checkpoints are large; keep summaries under results/)
+simulation-results/
+checkpoints/
+*.rds
+
+# Spatial input (not distributed)
+centroids.csv
+
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# OS / editor
+.DS_Store
+Thumbs.db
