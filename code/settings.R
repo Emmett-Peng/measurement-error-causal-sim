@@ -1,5 +1,4 @@
-# One registry governs the complete study, its launch manifest and its reports.
-# The three intervention doses are ordered control, middle, treated.
+# Intervention doses in low, middle and high order.
 doses <- c(5.9, 6.8, 7.7)
 contrast_weights <- rbind(theta = c(-1, 0, 1), delta = c(-0.5, 1, -0.5))
 
@@ -12,38 +11,31 @@ exposure_effect <- function(a, curved, effect_scale = 1) {
 
 simulation_settings <- function(profile = "production") {
   settings <- list(
-    profile = profile, code_version = "pooled-bart-fixed-tuning-bootstrap", replicates = 500L, seed = 731113L,
+    profile = profile,
+    code_version = "pooled-bart-fixed-tuning-bootstrap",
+    replicates = 500L, seed = 731113L,
     gps_trees = 500L, gps_tree_candidates = c(50L, 100L, 200L, 500L),
     gps_calipers = seq(0.1, 2, 0.1), gps_weights = seq(0.1, 1, 0.1),
     gps_min_ess = 5, gps_balance_threshold = 0.10,
     gps_local_balance_threshold = 0.20, gps_require_balance = TRUE,
     gps_grid_domain = "evaluation", bandwidth = 0.30,
-    # BART local-linear bandwidth (Naive, Oracle and MI-BART alike).
-    # Chosen from a sensitivity run (0.3, 0.4, 0.5, 0.6, 0.8 in five settings):
-    # RMSE of both contrasts falls as the bandwidth widens, with little gain
-    # past 0.5-0.6, while the curvature bias and its coverage deteriorate at 0.8.
-    # It is a fixed design constant, not data-adaptive. GPS smoothing keeps 0.30.
+    # Use a fixed bandwidth for all BART fits. In five pilot settings, RMSE
+    # gains leveled off around 0.5-0.6, and curvature bias and coverage
+    # worsened at 0.8. The GPS bandwidth is 0.30.
     bart_bandwidth = 0.50,
-    # Production: 100 repetitions. A GPS interval uses every resample that gives
-    # a finite estimate and needs at least 2 of them for a variance; there is no
-    # minimum share of usable resamples (boot_min_fraction = 0).
-    # The per-dataset m rule is specified in analysis.R.
+    # GPS variance uses all finite bootstrap estimates and requires at least two.
     boot_draws = 100L, boot_min_fraction = 0,
-    # GPS bootstrap: m = floor(boot_m_multiplier * sqrt(n)), the
-    # c * sqrt(n) form of Wu et al.'s m-out-of-n bootstrap, with c = 4 (126 of
-    # 1000 areas; c = 2 gave 63, too few); tuning fixed at the
-    # full-sample selection; no balance gate on the interval (balanced refits are
-    # still counted as a diagnostic).
+    # The resample size is floor(4 * sqrt(n)), capped at n. With n = 1000,
+    # a multiplier of 2 sampled about six validated areas per draw and
+    # calibration failed in roughly 39% of pilot draws.
     boot_m_multiplier = 4, boot_fixed_tuning = TRUE, boot_require_balance = FALSE,
     bart_trees = 50L, bart_cuts = 24L, bart_cut_rule = "quantile",
     bart_burn = 300L, bart_draws = 200L, bart_thin = 1L,
-    # More retained MI draws address the short-chain limitation of the earlier
-    # diagnostic runs. ESS and MCSE must still be reviewed; length alone does
-    # not certify convergence. These are sweeps of the one-area joint sampler.
+    # MI settings count sweeps of the one-area joint sampler.
     mi_burn = 1000L, mi_draws = 1000L, mi_thin = 10L
   )
   if (profile == "pilot") {
-    # I/O and implementation checks only; these settings are not study results.
+    # Small settings for execution checks.
     settings$gps_trees <- 30L
     settings$gps_tree_candidates <- 30L
     settings$gps_calipers <- c(0.15, 0.25, 0.40)
@@ -56,6 +48,7 @@ simulation_settings <- function(profile = "production") {
     settings$mi_draws <- 4L
     settings$mi_thin <- 3L
   } else if (profile == "source_numerics") {
+    # Use the reference numerical settings with this study's one-area sampler.
     settings$bart_trees <- 200L
     settings$bart_cuts <- 100L
     settings$bart_cut_rule <- "uniform"
@@ -65,8 +58,6 @@ simulation_settings <- function(profile = "production") {
     settings$mi_burn <- 1000L
     settings$mi_draws <- 1000L
     settings$mi_thin <- 10L
-    # Matching numerical defaults is not an assertion that this one-area
-    # transition kernel equals the original paper's nested implementation.
   } else if (profile != "production") {
     stop("profile must be production, pilot, or source_numerics.")
   }

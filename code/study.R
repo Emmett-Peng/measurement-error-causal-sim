@@ -1,4 +1,4 @@
-# Study execution infrastructure. Statistical code lives in the other R modules.
+# Run configuration, replicate scheduling, checkpoints and summaries.
 
 study_absolute_path <- function(path, root, must_work = FALSE) {
   if (length(path) != 1L || is.na(path) || !nzchar(path)) stop("Expected one nonempty path.")

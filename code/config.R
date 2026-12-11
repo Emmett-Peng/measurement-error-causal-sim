@@ -1,6 +1,4 @@
-# One configuration for the entire unified study.
-# Paths below are relative to this code folder unless absolute.
-# Set workers to the number of R processes your machine can support.
+# Relative paths are resolved from this directory. Workers are R processes.
 study_config <- list(
   run_id = "unified-r500",
   profile = "production",

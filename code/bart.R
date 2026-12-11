@@ -13,9 +13,8 @@ new_bart <- function(data, x, settings, draws = 1L, thin = 1L) {
     n.chains = 1L, n.threads = 1L, n.samples = draws, n.thin = as.integer(thin),
     keepTrees = FALSE, updateState = FALSE, verbose = FALSE
   )
-  # Match the author's dbarts default: sigma is estimated from residuals.
-  # Supplying sd(R) also recalibrates the residual-variance PRIOR; it is not
-  # merely an initialization, and includes variation explained by covariates.
+  # Use the dbarts residual-based sigma default. Setting sigma to sd(R)
+  # would scale the variance prior using marginal outcome variation.
   sampler <- dbarts::dbarts(predictors, data$R, weights = weights, control = control,
                            n.samples = draws)
   if (cut_rule == "quantile") {
@@ -78,10 +77,7 @@ bart_analysis <- function(data, x, settings, intervals) {
   model <- new_bart(data, x, settings, settings$bart_draws, thin = thin)
   # Low-level dbarts run() counts thinned batches, unlike bart()'s nskip.
   fit <- model$sampler$run(as.integer(settings$bart_burn / thin), settings$bart_draws)
-  # Curves and sandwich variances are formed for each retained
-  # posterior draw and pooled with Rubin's rules, exactly as in MI-BART. A
-  # single posterior-mean fit would treat the outcome surface as known and
-  # understate the variance (Oracle-BART SE/SD of 0.73-0.94 in test runs).
+  # Rubin pooling includes the between-draw variation in the outcome surface.
   bart_curve_pooled(data, x, fit$train, model, settings, intervals)
 }
 
@@ -154,8 +150,7 @@ draw_normal_regression <- function(design, response) {
 }
 
 trace_diagnostics <- function(trace) {
-  # Single-chain autocorrelation diagnostics are not a convergence test.
-  # R-hat requires independent chains and is deliberately not invented here.
+  # Report ESS and MCSE for the single chain. R-hat is unavailable.
   columns <- setdiff(names(trace), "iteration")
   do.call(rbind, lapply(columns, function(name) {
     x <- trace[[name]]

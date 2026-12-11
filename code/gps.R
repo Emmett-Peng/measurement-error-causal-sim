@@ -124,11 +124,8 @@ gps_rank_better <- function(candidate, incumbent) {
 }
 
 gps_design <- function(data, x, settings, diagnostics = TRUE, fixed = NULL) {
-  # A design-stage API: no outcomes, offsets, validation truth or potential
-  # outcomes can be passed into candidate fitting or selection.
-  # `fixed` (trees, caliper, gps_weight chosen on the full sample)
-  # replaces the tuning search, so a bootstrap refit refits the GPS, matches
-  # and smooths without repeating the 800-candidate search.
+  # GPS fitting and match selection use exposure and covariates only.
+  # Bootstrap fits can reuse the full-sample trees, caliper and GPS weight.
   if (!is.null(fixed)) {
     settings$gps_tree_candidates <- as.integer(fixed$trees)
     settings$gps_calipers <- fixed$caliper
@@ -304,9 +301,8 @@ gps_analysis <- function(data, x, settings, bootstrap = NULL, quadratic = NULL) 
   if (!is.null(bootstrap) && !isTRUE(point$design_failed) && any(is.finite(result$estimate))) {
     draws <- matrix(NA_real_, ncol(bootstrap), nrow(result))
     balanced <- rep(FALSE, ncol(bootstrap))
-    # Tuning (trees, caliper, GPS weight) is fixed at the values
-    # selected on the full sample; each refit still refits the boosted GPS,
-    # repeats matching and smoothing, and (for RC-GPS) refits calibration.
+    # Reuse full-sample tuning when enabled. Each draw still refits the GPS
+    # and repeats matching and smoothing. RC-GPS also refits calibration.
     fixed <- if (isFALSE(settings$boot_fixed_tuning) || is.null(point$selected)) NULL else
       as.list(point$selected[c("trees", "caliper", "gps_weight")])
     for (b in seq_len(ncol(bootstrap))) {
@@ -317,8 +313,7 @@ gps_analysis <- function(data, x, settings, bootstrap = NULL, quadratic = NULL) 
         resampled <- gps_curve(resample, xb, settings, diagnostics = FALSE, fixed = fixed)
         if (isTRUE(resampled$design_failed)) bootstrap_design_failures <- bootstrap_design_failures + 1L
         balanced[b] <- !isTRUE(resampled$design_failed)
-        # Keep all finite raw candidates in the variance calculation; never
-        # condition the bootstrap variance on passing a balance threshold.
+        # Use the finite contrasts from the raw match, even if it fails balance.
         log_contrasts(resampled$diagnostic_rates)$estimate
       }, error = function(e) {
         bootstrap_errors <<- bootstrap_errors + 1L
@@ -334,8 +329,7 @@ gps_analysis <- function(data, x, settings, bootstrap = NULL, quadratic = NULL) 
       # Wu et al. Section 3.4 uses the empirical variance (denominator B).
       variance <- m_over_n * mean((boot - mean(boot))^2)
       diagnostic_contrasts$variance[j] <- variance
-      # The balance gate is off by default (boot_require_balance);
-      # balanced_draws is still reported as a diagnostic.
+      # By default, balanced_draws is a diagnostic only.
       if ((!isTRUE(settings$boot_require_balance) || balanced_draws[j] >= minimum) &&
           is.finite(result$estimate[j])) result$variance[j] <- variance
     }

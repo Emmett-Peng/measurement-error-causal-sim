@@ -34,8 +34,7 @@ log_contrasts <- function(rates, covariance = NULL) {
 }
 
 add_intervals <- function(result, critical = qnorm(0.975)) {
-  # A negative variance is a failed variance calculation, not zero
-  # uncertainty. Do not silently turn it into a zero-width interval.
+  # Leave the interval missing when the variance calculation fails.
   result$variance[!is.finite(result$variance) | result$variance < 0] <- NA_real_
   result$se <- sqrt(result$variance)
   result$lower <- result$estimate - critical * result$se

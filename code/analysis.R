@@ -1,7 +1,5 @@
-# The named streams do not depend on method order or the presence of an extra
-# calibration model. DGP streams occupy indices 0:6. Sharing a family stream
-# pairs algorithm randomness as well as data; in particular, identical naive
-# and oracle inputs give identical fits at the exact-zero-error boundary.
+# Reserve substreams 0:6 for data generation. Methods within a family share
+# a fitting substream so naive and oracle fits agree when their inputs coincide.
 analysis_streams <- function(stream) {
   indices <- c(bootstrap = 100L, gps = 101L, bart = 102L, mi = 103L)
   result <- setNames(vector("list", length(indices)), names(indices))
@@ -14,8 +12,7 @@ analysis_streams <- function(stream) {
   result
 }
 
-# Shared by serial and parallel runs. Truth never enters a correction fit;
-# only oracle fits receive the full generated exposure.
+# Only oracle fits receive the full vector of true exposures.
 run_replicate <- function(s, replicate, stream, settings, spatial = NULL) {
   if (!isTRUE(s$spatial)) spatial <- NULL
   if (isTRUE(s$spatial) && isTRUE(s$compare_quadratic))
@@ -34,11 +31,7 @@ run_replicate <- function(s, replicate, stream, settings, spatial = NULL) {
     validation <- spatial_validation(data, spatial)
   } else {
     assign(".Random.seed", streams$bootstrap, envir = .GlobalEnv)
-    # m-out-of-n area bootstrap (Wu et al., Supplement S.5) with
-    # m = floor(4 * sqrt(n)) (126 of 1000 areas), not floor(2 * sqrt(n)) = 63:
-    # with 63 areas a resample holds ~6 validated areas, so the calibration refit
-    # failed ~39% of the time and the balance checks could not be met.
-    # The number of bootstrap repetitions is settings$boot_draws.
+    # Sample areas for the m-out-of-n bootstrap (Wu et al., Supplement S.5).
     m <- min(s$n, floor(settings$boot_m_multiplier * sqrt(s$n)))
     bootstrap <- matrix(sample.int(s$n, m * settings$boot_draws, replace = TRUE), nrow = m)
   }
@@ -48,9 +41,8 @@ run_replicate <- function(s, replicate, stream, settings, spatial = NULL) {
       if (startsWith(method, "MI-")) "mi" else "bart"
     assign(".Random.seed", streams[[family]], envir = .GlobalEnv)
     start <- proc.time()[["elapsed"]]
-    # The reference prior for the Gaussian proxy variance is an interior
-    # model. An exactly deterministic classical proxy is a known boundary,
-    # not a numerical fitting failure; do not force the MI expression here.
+    # MI-BART's Gaussian proxy model with prior p(v) proportional to 1/v
+    # requires positive residual variance.
     zero_error_boundary <- startsWith(method, "MI-") && !s$berkson && s$error_sd == 0
     applicable <- !zero_error_boundary
     applicability_reason <- if (applicable) "" else
