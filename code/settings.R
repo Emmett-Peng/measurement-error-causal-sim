@@ -20,7 +20,7 @@ simulation_settings <- function(profile = "production") {
     gps_grid_domain = "evaluation", bandwidth = 0.30,
     # Pilot RMSE gains leveled off at 0.5-0.6. Curvature coverage worsened at 0.8.
     bart_bandwidth = 0.50,
-    boot_draws = 100L, boot_min_fraction = 0,
+    boot_draws = 100L, boot_min_fraction = 0.80,
     # At n = 1000, a multiplier of 2 caused ~39% calibration failures in pilot draws.
     boot_m_multiplier = 4, boot_fixed_tuning = TRUE, boot_require_balance = FALSE,
     bart_trees = 50L, bart_cuts = 24L, bart_cut_rule = "quantile",

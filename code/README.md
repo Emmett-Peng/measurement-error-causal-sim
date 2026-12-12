@@ -5,7 +5,7 @@ All simulation source files are in this folder. `run.R` is the only launcher. Th
 ## Estimators and interval construction
 
 - **Naive-BART, Oracle-BART and MI-BART** form the curve and sandwich variance for each retained posterior draw and pool them with Rubin's rules (`bart_curve_pooled` in `bart.R`). The BART local-linear smoothing bandwidth is a fixed design constant, `settings$bart_bandwidth = 0.50`.
-- **Naive-GPS, Oracle-GPS and RC-GPS** use matching on the generalized propensity score followed by kernel smoothing (bandwidth 0.30). Intervals come from an m-out-of-n area bootstrap with `m = floor(4 * sqrt(n))` areas per resample (126 of 1000). Tuning (trees, caliper, GPS weight) is fixed at the full-sample selection; each refit re-estimates the GPS, repeats matching and smoothing, and for RC-GPS refits the calibration model. There is no balance gate on the interval (balanced refits are reported as a diagnostic). An interval uses every resample with a finite estimate and needs at least 2 (`boot_min_fraction = 0`).
+- **Naive-GPS, Oracle-GPS and RC-GPS** use matching on the generalized propensity score followed by kernel smoothing (bandwidth 0.30). Intervals use an m-out-of-n area bootstrap with `m = floor(4 * sqrt(n))` areas per resample (126 of 1000). Each draw re-estimates the GPS, repeats matching and smoothing with the full-sample tuning, and refits calibration for RC-GPS. A production interval requires finite estimates in at least 80 of 100 draws (`boot_min_fraction = 0.80`). The variance uses all finite draws. Balance in the bootstrap draws is recorded as a diagnostic.
 
 ## Run locally
 

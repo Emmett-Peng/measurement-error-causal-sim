@@ -27,11 +27,11 @@ The results cover 32 scenarios with 500 replicates each (n = 1000 areas and 10% 
 
 The registry in `code/settings.R` also defines 16 core scenarios with spatially dependent proxy error. They need a file of 1,000 study-area coordinates (`centroids.csv`) that is not distributed, and they are not part of the reported results.
 
-Coverage is reported per completed replicate (a replicate with no interval counts as not covering) and among available intervals; the two differ only for GPS analyses with design failures (`interval_yield_pct`).
+GPS intervals require finite estimates in at least 80 of 100 bootstrap draws. Coverage is reported across all completed replicates and among available intervals. In the first measure, a replicate with no interval counts as not covering.
 
 ## Reproducing the results
 
-Requirements: R with `gbm >= 2.2.2` and `dbarts >= 0.9-34`.
+The reported run used R 4.5.0, `gbm` 2.3.1 and `dbarts` 0.9.34. The code requires `gbm >= 2.2.2` and `dbarts >= 0.9-34`.
 
 ```sh
 cd code
